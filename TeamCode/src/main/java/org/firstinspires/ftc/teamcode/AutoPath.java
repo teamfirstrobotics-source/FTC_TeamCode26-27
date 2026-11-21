@@ -50,7 +50,7 @@ public class AutoPath extends LinearOpMode {
 
     // Shooting timing (milliseconds)
     private static final double LAUNCHER_SPINUP_MS = 2000; // max time to wait for launcher to reach speed
-    private static final double SHOOT_MS           = 5000; // windmill runs this long, all balls shoot at once
+    private static final double SHOOT_MS           = 2000; // windmill runs this long, all balls shoot at once
 
     // ==========================================================================
 
@@ -64,7 +64,7 @@ public class AutoPath extends LinearOpMode {
     private final Pose point3 = poseFactory.of(8.7292, 8.2992, -90);
     private final Pose point4Start = poseFactory.of(8.7292, 8.2992, -90);
     private final Pose point4 = poseFactory.of(58.9151, 122.958, 90);
-    private final Pose point4Control1 = poseFactory.of(23.5381, 108.8605, 0);
+    private final Pose point4Control1 = poseFactory.of(27.0896, 109.7951, 0);
     private final Pose point5Start = poseFactory.of(58.9151, 122.958, 90);
     private final Pose point5 = poseFactory.of(13.0554, 117.0758, 0);
     // ===================== SHOOTING =====================
@@ -149,10 +149,12 @@ public class AutoPath extends LinearOpMode {
         return sequential(
                 // ---- Path 1, then shoot ----
                 follow(follower, path1()),
+                intakeOn(),
                 shootBalls(),
 
                 // ---- Path 2 (launcher and windmill stopped) ----
                 stopShooter(),
+                intakeOff(),
                 follow(follower, path2()),
 
                 // ---- Path 3 (intake runs while driving) ----
@@ -164,10 +166,12 @@ public class AutoPath extends LinearOpMode {
 
                 // ---- Path 4, then shoot ----
                 follow(follower, path4()),
+                intakeOn(),
                 shootBalls(),
 
                 // ---- Path 5 (launcher and windmill stopped) ----
                 stopShooter(),
+                intakeOff(),
                 follow(follower, path5()),
                 // TODO: actions after path 5
 
