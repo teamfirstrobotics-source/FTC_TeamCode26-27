@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.not_using_autons;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
@@ -10,7 +10,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 
-@Autonomous(name = "OLD Auto")
+//@Autonomous(name = "OLD Auto")
 public class FourPreloadAutoShootIntake_10_28_2026 extends LinearOpMode {
 
     // The battery voltage you tuned everything at (flywheel kV/kS AND the drive timings).

@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode;
 
-import static com.pedropathing.api.Paths.*;
 import com.pedropathing.api.Paths;
 
 import com.pedropathing.api.PoseFactory;
@@ -19,12 +18,14 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.files.OpModeStorage;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@Autonomous(name = "AutoPath", group = "Autonomous")
-public class AutoPath extends LinearOpMode {
+@Autonomous(name = "Blue 1 1/2 Tip Auton", group = "Autonomous")
+public class BlueAuton extends LinearOpMode {
 
     private Follower follower;
 
@@ -32,8 +33,8 @@ public class AutoPath extends LinearOpMode {
     private DcMotorEx launcher;      // config name: "l"  (uses encoder, velocity control)
     private DcMotorEx intake;        // config name: "i"
     private CRServo windmillServo;   // config name: "t"
-    private CRServo rightIntakeServo; // config name: "ri"
-    private CRServo leftIntakeServo;  // config name: "li"
+    private Servo rightRampServo; // config name: "ri"
+    private Servo leftRampServo;  // config name: "li"
 
     // ===================== TUNABLE VALUES (TODO: fill in) =====================
     // Launcher velocity in encoder ticks per second (uses the encoder)
@@ -56,17 +57,17 @@ public class AutoPath extends LinearOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(58.7629, 7.0133, -90);
-    private final Pose path1 = poseFactory.of(59.1576, 15.2782, -90);
-    private final Pose point2Start = poseFactory.of(59.1576, 15.2782, -90);
-    private final Pose point2 = poseFactory.of(10.6934, 15.8776, -90);
-    private final Pose point3Start = poseFactory.of(10.6934, 15.8776, -90);
-    private final Pose point3 = poseFactory.of(8.7292, 8.2992, -90);
-    private final Pose point4Start = poseFactory.of(8.7292, 8.2992, -90);
-    private final Pose point4 = poseFactory.of(58.9151, 122.958, 90);
-    private final Pose point4Control1 = poseFactory.of(27.0896, 109.7951, 0);
-    private final Pose point5Start = poseFactory.of(58.9151, 122.958, 90);
-    private final Pose point5 = poseFactory.of(13.0554, 117.0758, 0);
+    private final Pose start = poseFactory.of(82.7371, 134.4867, 90);
+    private final Pose path1 = poseFactory.of(82.3424, 126.2218, 90);
+    private final Pose point2Start = poseFactory.of(82.3424, 126.2218, 90);
+    private final Pose point2 = poseFactory.of(130.8066, 125.6224, 90);
+    private final Pose point3Start = poseFactory.of(130.8066, 125.6224, 90);
+    private final Pose point3 = poseFactory.of(132.7708, 133.2008, 90);
+    private final Pose point4Start = poseFactory.of(132.7708, 133.2008, 90);
+    private final Pose point4 = poseFactory.of(82.5849, 18.542, -90);
+    private final Pose point4Control1 = poseFactory.of(114.4104, 31.7049, 180);
+    private final Pose point5Start = poseFactory.of(82.5849, 18.542, -90);
+    private final Pose point5 = poseFactory.of(128.4446, 24.4242, 180);
     // ===================== SHOOTING =====================
     // Waits while keeping the follower holding position
     private void waitWithLauncher(double ms) {
@@ -125,24 +126,25 @@ public class AutoPath extends LinearOpMode {
         });
     }
 
+    private Command lowerRamp() {
+        return instant(() -> {
+            rightRampServo.setPosition(0.45);
+            leftRampServo.setPosition(0.55);
+        });
+    }
+
+    private Command raiseRamp() {
+        return instant(() -> {
+            rightRampServo.setPosition(0.9);
+            leftRampServo.setPosition(0.1);
+        });
+    }
+
     // ===================== INTAKE COMMANDS =====================
     private Command intakeOn()      { return instant(() -> intake.setPower(INTAKE_ON_POWER)); }
     private Command intakeReverse() { return instant(() -> intake.setPower(INTAKE_REVERSE_POWER)); }
     private Command intakeOff()     { return instant(() -> intake.setPower(0)); }
 
-    private Command intakeServosOn() {
-        return instant(() -> {
-            rightIntakeServo.setPower(RIGHT_INTAKE_POWER);
-            leftIntakeServo.setPower(LEFT_INTAKE_POWER);
-        });
-    }
-
-    private Command intakeServosOff() {
-        return instant(() -> {
-            rightIntakeServo.setPower(0);
-            leftIntakeServo.setPower(0);
-        });
-    }
 
     // ===================== AUTONOMOUS ROUTINE =====================
     public Command autoRoutine() {
@@ -159,10 +161,9 @@ public class AutoPath extends LinearOpMode {
 
                 // ---- Path 3 (intake runs while driving) ----
                 intakeOn(),
-                intakeServosOn(),
                 follow(follower, path3()),
                 intakeOff(),        // intake motor and servos stop once path 3 ends
-                intakeServosOff(),
+
 
                 // ---- Path 4, then shoot ----
                 follow(follower, path4()),
@@ -176,10 +177,11 @@ public class AutoPath extends LinearOpMode {
                 // TODO: actions after path 5
 
                 // Safety: shut everything off at the end
-                intakeOff(),
-                intakeServosOff()
+                intakeOff()
         );
     }
+
+
 
     @Override
     public void runOpMode() {
@@ -189,13 +191,12 @@ public class AutoPath extends LinearOpMode {
         launcher = hardwareMap.get(DcMotorEx.class, "l");
         intake = hardwareMap.get(DcMotorEx.class, "i");
         windmillServo = hardwareMap.get(CRServo.class, "t");
-        rightIntakeServo = hardwareMap.get(CRServo.class, "ri");
-        leftIntakeServo = hardwareMap.get(CRServo.class, "li");
+        rightRampServo = hardwareMap.get(Servo.class, "rr");
+        leftRampServo = hardwareMap.get(Servo.class, "lr");
 
         // Flip these if a mechanism spins/moves the wrong way
         launcher.setDirection(DcMotorSimple.Direction.FORWARD);
         intake.setDirection(DcMotorSimple.Direction.FORWARD);
-        leftIntakeServo.setDirection(DcMotorSimple.Direction.REVERSE); // usually one side is reversed
 
         // Launcher uses the encoder for velocity control
         launcher.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
@@ -206,8 +207,6 @@ public class AutoPath extends LinearOpMode {
 
         // Starting positions
         windmillServo.setPower(0);
-        rightIntakeServo.setPower(0);
-        leftIntakeServo.setPower(0);
 
         follower = Constants.create(hardwareMap);
         follower.setPose(start);
@@ -227,8 +226,6 @@ public class AutoPath extends LinearOpMode {
             telemetry.addData("launcher target", LAUNCHER_VELOCITY);
             telemetry.addData("intake power", intake.getPower());
             telemetry.addData("windmill power", windmillServo.getPower());
-            telemetry.addData("right intake servo power", rightIntakeServo.getPower());
-            telemetry.addData("left intake servo power", leftIntakeServo.getPower());
 
             if (follower.currentPath() != null) {
                 telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
@@ -242,9 +239,14 @@ public class AutoPath extends LinearOpMode {
         launcher.setVelocity(0);
         intake.setPower(0);
         windmillServo.setPower(0);
-        rightIntakeServo.setPower(0);
-        leftIntakeServo.setPower(0);
+
+        OpModeStorage.autonomousEndPose = follower.pose();
     }
+
+    // in your autonomous
+
+
+
 
     public Path path1() {
         return Paths.line(start, path1).linear(start, path1);
@@ -266,3 +268,4 @@ public class AutoPath extends LinearOpMode {
         return Paths.line(point5Start, point5).linear(point5Start, point5);
     }
 }
+
