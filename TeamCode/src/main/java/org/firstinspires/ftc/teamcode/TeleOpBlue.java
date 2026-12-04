@@ -78,7 +78,7 @@ public class TeleOpBlue extends OpMode {
     // ---------------- Launcher ----------------
     private static final int DEFAULT_LAUNCHER_VELOCITY = 1220;
     public int LAUNCHER_TARGET_VELOCITY = DEFAULT_LAUNCHER_VELOCITY;
-    private double CAMERA_HEIGHT_CM = 35.5;
+    private double CAMERA_HEIGHT_CM = 37.78;
     private double CAMERA_ANGLE = 48;
     private double GOAL_Height = 126.12161339;
     private double distance = 0;   // last known distance to goal (0 = never seen it)
@@ -165,18 +165,19 @@ public class TeleOpBlue extends OpMode {
         }
 
         if (gamepad1.right_trigger > 0.5) {
-            gateServo.setPosition(1);
             transfer.setPower(1);
+            intake.setPower(1);
+            gateServo.setPosition(0.9);
         } else {
-            gateServo.setPosition(0.66);
+            gateServo.setPosition(0.62);
         }
 
         if (gamepad1.left_bumper) {
-            rightRampServo.setPosition(0.45);
-            leftRampServo.setPosition(0.55);
+            rightRampServo.setPosition(0.985);
+            leftRampServo.setPosition(0.985);
         } else {
-            rightRampServo.setPosition(0.9);
-            leftRampServo.setPosition(0.1);
+            rightRampServo.setPosition(0.5);
+            leftRampServo.setPosition(0.5);
         }
 
         // 3. Switch Limelight pipeline ONLY when it needs to change.

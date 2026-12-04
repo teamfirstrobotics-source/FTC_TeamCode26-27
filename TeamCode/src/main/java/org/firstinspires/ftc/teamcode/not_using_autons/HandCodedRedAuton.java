@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.not_using_autons;
 
 import com.pedropathing.api.Paths;
 
@@ -21,7 +21,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@Autonomous(name = "Blue 1 1/2 Tip Auton", group = "Autonomous")
+//@Autonomous(name = "Red Hand Coded Auton", group = "Autonomous")
 
 public class HandCodedRedAuton extends LinearOpMode{
     private Follower follower;
