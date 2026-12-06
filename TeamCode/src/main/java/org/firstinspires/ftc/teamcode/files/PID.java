@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
@@ -23,17 +24,17 @@ import java.util.Locale;
  *   D-pad L/R  pick parameter       D-pad U/D  change it
  *   RB / LB    step x10 / /10       X          flywheel on/off
  *   B          step test            Y          reset shot stats
- *   RT         shoot (open gate)    LT         unjam (reverse feed)
+ *   RT (hold)  shoot: intake + transfer ON, gate open
  *   BACK       undo all tuning changes
  */
 @TeleOp(name = "PID Tuner", group = "TeleOp")
 public class PID extends LinearOpMode {
 
     // ===================== FEED / GATE SETTINGS =====================
-    //private static final double INTAKE_POWER   = 1.0;
-   // private static final double TRANSFER_POWER = 1.0;
-    //private static final double GATE_OPEN      = 0.5;   // <-- set to your gate's open position
-    //private static final double GATE_CLOSED    = 0.0;   // <-- set to your gate's closed position
+    private static final double INTAKE_POWER   = 1.0;
+    private static final double TRANSFER_POWER = 1.0;
+    private static final double GATE_OPEN      = 0.9;  // gate position while RT is held
+    private static final double GATE_CLOSED    = 0.62;   // gate position when RT is released
 
     // ===================== STARTING VALUES (copy yours from RobotConstants) =====================
     private double flywheelP = 10.0;
@@ -58,8 +59,8 @@ public class PID extends LinearOpMode {
 
     // ===================== HARDWARE =====================
     private DcMotorEx flywheel1;
-   // private DcMotor intake, transfer;
-   // private Servo gate, hood;
+    private DcMotor intake, transfer;
+    private Servo gateServo;
 
     // ===================== STATE =====================
     private final Gamepad g1 = new Gamepad();
@@ -74,10 +75,8 @@ public class PID extends LinearOpMode {
     private boolean stepHigh = true;
     private boolean wasReady = false;
     private boolean gateOpen = false;
-    private boolean reversing = false;
 
     private double appliedP = Double.NaN, appliedI = Double.NaN, appliedD = Double.NaN, appliedF = Double.NaN;
-    private double appliedHood = Double.NaN;
     private double targetVelocity = 0;
 
     private boolean inDip = false;
@@ -100,9 +99,8 @@ public class PID extends LinearOpMode {
         startVelocity = flywheelVelocity;
         startHood = hoodPosition;
 
-
-
-        telemetry.addLine("ShooterTuner ready. Intake, transfer and flywheel start at PLAY.");
+        telemetry.addLine("ShooterTuner ready. Flywheel starts at PLAY.");
+        telemetry.addLine("Hold RT to run intake + transfer and open the gate.");
         telemetry.addLine("Keep hands clear of the intake.");
         telemetry.update();
 
@@ -123,17 +121,17 @@ public class PID extends LinearOpMode {
             buttons();
             applyGains();
             applyVelocity();
-
-
+            feed();
 
             measureShots();
             readyRumble();
             addTelemetry();
         }
 
+        // Stop everything when the OpMode ends
         flywheel1.setVelocity(0);
-
-
+        intake.setPower(0);
+        transfer.setPower(0);
     }
 
     // ===================== HARDWARE =====================
@@ -141,6 +139,9 @@ public class PID extends LinearOpMode {
     private void initHardware() {
         // Names must match your robot configuration on the Driver Station
         flywheel1 = hardwareMap.get(DcMotorEx.class, "l");
+        transfer = hardwareMap.get(DcMotor.class, "t");
+        intake = hardwareMap.get(DcMotor.class, "i");
+        gateServo = hardwareMap.get(Servo.class, "gs");
 
         flywheel1.setDirection(DcMotorSimple.Direction.FORWARD);
 
@@ -150,9 +151,9 @@ public class PID extends LinearOpMode {
             m.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         }
 
-
+        intake.setPower(0);
+        transfer.setPower(0);
     }
-
 
     // ===================== BUTTONS =====================
 
@@ -210,6 +211,7 @@ public class PID extends LinearOpMode {
                 break;
             case D:
                 flywheelD = round(Math.max(0, flywheelD + delta));
+
                 break;
             case F:
                 flywheelF = round(Math.max(0, flywheelF + delta));
@@ -260,7 +262,6 @@ public class PID extends LinearOpMode {
         double velocity = commandedVelocity();
         if (velocity != targetVelocity) {
             flywheel1.setVelocity(velocity);
-
             targetVelocity = velocity;
         }
     }
@@ -269,18 +270,23 @@ public class PID extends LinearOpMode {
         return targetVelocity > 0;
     }
 
-    private void applyHood() {
-        if (hoodPosition != appliedHood) {
-
-            appliedHood = hoodPosition;
-        }
-    }
-
     // ===================== FEED =====================
 
-
-
-
+    // Hold RT: intake + transfer at full power, gate open (0.62).
+    // Release RT: intake + transfer stopped, gate closed (0.9).
+    private void feed() {
+        if (g1.right_trigger > TRIGGER_THRESHOLD) {
+            intake.setPower(INTAKE_POWER);
+            transfer.setPower(TRANSFER_POWER);
+            gateServo.setPosition(GATE_OPEN);
+            gateOpen = true;
+        } else {
+            intake.setPower(0);
+            transfer.setPower(0);
+            gateServo.setPosition(GATE_CLOSED);
+            gateOpen = false;
+        }
+    }
 
     // ===================== SHOT MEASUREMENT =====================
 
@@ -289,16 +295,16 @@ public class PID extends LinearOpMode {
             inDip = false;
             return;
         }
-        double v2 = flywheel1.getVelocity(); // only flywheel 2 is being tuned
+        double v = flywheel1.getVelocity();
         if (!inDip) {
-            if (gateOpen && v2 < targetVelocity - SHOT_DROP_TPS) {
+            if (gateOpen && v < targetVelocity - SHOT_DROP_TPS) {
                 inDip = true;
-                dipMin = v2;
+                dipMin = v;
                 shotTimer.reset();
             }
         } else {
-            dipMin = Math.min(dipMin, v2);
-            if (Math.abs(v2 - targetVelocity) <= READY_TOLERANCE) {
+            dipMin = Math.min(dipMin, v);
+            if (Math.abs(v - targetVelocity) <= READY_TOLERANCE) {
                 inDip = false;
                 shots++;
                 lastDrop = targetVelocity - dipMin;
@@ -309,13 +315,12 @@ public class PID extends LinearOpMode {
         }
     }
 
-    // "Ready" based on flywheel 2 only, since that's the one being tuned.
-    private boolean flywheel2Ready() {
+    private boolean flywheelReady() {
         return flywheelIsOn() && Math.abs(targetVelocity - flywheel1.getVelocity()) <= READY_TOLERANCE;
     }
 
     private void readyRumble() {
-        boolean ready = flywheel2Ready();
+        boolean ready = flywheelReady();
         if (ready && !wasReady && !stepTest) gamepad1.rumbleBlips(2);
         wasReady = ready;
     }
@@ -323,12 +328,11 @@ public class PID extends LinearOpMode {
     // ===================== TELEMETRY =====================
 
     private void addTelemetry() {
-        double v1 = flywheel1.getVelocity();
+        double v = flywheel1.getVelocity();
 
         telemetry.addData("target", targetVelocity);
-        telemetry.addData("velocity2", v1);
-        telemetry.addData("error2", targetVelocity - v1);
-        telemetry.addData("velocity1 (not tuned)", v1);
+        telemetry.addData("velocity", v);
+        telemetry.addData("error", targetVelocity - v);
 
         telemetry.addLine();
         telemetry.addData(">> Editing", "%s   (step %s)", selected, fmt(step()));
@@ -341,10 +345,9 @@ public class PID extends LinearOpMode {
 
         telemetry.addLine();
         telemetry.addData("Flywheel", !flywheelOn ? "OFF"
-                : (stepTest ? "STEP TEST" : (flywheel2Ready() ? "READY" : "spinning up")));
-        telemetry.addData("Flywheel " , targetVelocity);
-        telemetry.addData("Gate", gateOpen ? "OPEN" : "CLOSED");
-        telemetry.addData("Feed", reversing ? "REVERSE (unjam)" : "intake + transfer ON");
+                : (stepTest ? "STEP TEST" : (flywheelReady() ? "READY" : "spinning up")));
+        telemetry.addData("Gate", gateOpen ? "OPEN (0.62)" : "CLOSED (0.9)");
+        telemetry.addData("Feed", gateOpen ? "intake + transfer ON" : "intake + transfer OFF");
         telemetry.addData("Shots measured", shots);
         telemetry.addData("Last shot drop (tps)",
                 Double.isNaN(lastDrop) ? "-" : String.format(Locale.US, "%.0f", lastDrop));
@@ -353,7 +356,7 @@ public class PID extends LinearOpMode {
 
         telemetry.addLine();
         telemetry.addLine("D-pad L/R pick | D-pad U/D change | RB/LB step x10 / /10");
-        telemetry.addLine("X flywheel | B step test | RT shoot | LT unjam | Y reset shot stats | BACK undo all");
+        telemetry.addLine("X flywheel | B step test | hold RT shoot | Y reset shot stats | BACK undo all");
         telemetry.addLine(String.format(Locale.US,
                 "Save these: P = %s; I = %s; D = %s; F = %s; VELOCITY = %s; HOOD = %s;",
                 fmt(flywheelP), fmt(flywheelI), fmt(flywheelD), fmt(flywheelF),

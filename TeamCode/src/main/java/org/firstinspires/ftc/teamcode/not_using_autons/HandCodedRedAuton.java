@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.not_using_autons;
+/*package org.firstinspires.ftc.teamcode.not_using_autons;
 
 import com.pedropathing.api.Paths;
 
@@ -183,3 +183,5 @@ public class HandCodedRedAuton extends LinearOpMode{
         return Paths.line(point5Start, point5).linear(point5Start, point5);
     }
 }
+
+ */

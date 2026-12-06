@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+/*package org.firstinspires.ftc.teamcode;
 
 import com.pedropathing.api.Paths;
 
@@ -268,4 +268,6 @@ public class BlueAuton extends LinearOpMode {
         return Paths.line(point5Start, point5).linear(point5Start, point5);
     }
 }
+
+ */
 

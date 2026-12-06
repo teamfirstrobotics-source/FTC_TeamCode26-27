@@ -20,7 +20,7 @@
  *   SOFTWARE.
  */
 
-package org.firstinspires.ftc.teamcode.not_using_teleops;
+package org.firstinspires.ftc.teamcode;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 
@@ -31,16 +31,19 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.VoltageSensor; // NEW: lets us read the battery voltage
+import com.qualcomm.robotcore.util.ElapsedTime;       // NEW: a stopwatch, used to update F every 0.25 seconds
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-//@TeleOp(name = "TeleOp Blue Alliance 2", group = "StarterBot")
-public class BlueTeleOp extends OpMode {
+@TeleOp(name = "Claude TeleOp Blue Alliance", group = "StarterBot")
+public class TeleOpBlueClaude extends OpMode {
 
     // ---------------- Hardware ----------------
     private DcMotor leftFrontDrive = null;
@@ -57,10 +60,22 @@ public class BlueTeleOp extends OpMode {
     private boolean lastA = false;
     private boolean running = false;
 
-    private double P = 52.5;
+    // NEW: your new PIDF numbers for the flywheel (launcher).
+    // F is the value for a full 12 volt battery. Voltage correction raises it when the battery sags.
+    private double P = 27.5;
     private double I = 0.0;
-    private double D = 0.0;
-    private double F = 18;
+    private double D = 1.0;
+    private double F = 13.5;
+
+    // ---------------- NEW: Voltage correction ----------------
+    private VoltageSensor batteryVoltage;                  // NEW: the hub's built-in battery sensor
+    private ElapsedTime voltageTimer = new ElapsedTime();  // NEW: counts time so we only update F every 0.25 seconds
+    private double correctedF = F;                         // NEW: F after voltage correction (shown on telemetry)
+
+    // ---------------- NEW: Limelight auto align ----------------
+    private boolean aligning = false;       // NEW: true while the robot is turning to find the goal
+    private boolean lastA2 = false;         // NEW: was gamepad2 A pressed last loop? (so one press = one click)
+    private double ALIGN_TURN_SPEED = 0.3;  // NEW: how fast the robot turns while searching. Make it negative to turn the other way.
 
     // ---------------- Pedro / odometry ----------------
     private final PoseFactory poseFactory = PoseFactory.degrees();
@@ -70,14 +85,14 @@ public class BlueTeleOp extends OpMode {
 
     // ---------------- Limelight pipeline switching ----------------
     private static final double PIPELINE_SWITCH_Y = 70.75;
-    private static final int FAR_PIPELINE = 1;   // used when y > 70.75
-    private static final int NEAR_PIPELINE = 0;  // used when y <= 70.75
+    private static final int FAR_PIPELINE = 3;   // NEW: changed to 3. Used when y > 70.75
+    private static final int NEAR_PIPELINE = 2;  // NEW: changed to 2. Used when y <= 70.75
     private int currentPipeline = -1;            // -1 = nothing set yet, forces first switch
 
     // ---------------- Launcher ----------------
     private static final int DEFAULT_LAUNCHER_VELOCITY = 1220;
     public int LAUNCHER_TARGET_VELOCITY = DEFAULT_LAUNCHER_VELOCITY;
-    private double CAMERA_HEIGHT_CM = 35.5;
+    private double CAMERA_HEIGHT_CM = 37.78;
     private double CAMERA_ANGLE = 48;
     private double GOAL_Height = 126.12161339;
     private double distance = 0;   // last known distance to goal (0 = never seen it)
@@ -103,6 +118,9 @@ public class BlueTeleOp extends OpMode {
         leftRampServo = hardwareMap.get(Servo.class, "lr");
         rightRampServo = hardwareMap.get(Servo.class, "rr");
 
+        // NEW: get the battery sensor. Every hub has one built in, so nothing to add to your config.
+        batteryVoltage = hardwareMap.voltageSensor.iterator().next();
+
         // Create the follower FIRST. Pedro sets drive motor directions and modes
         // from the Constants file when it is created.
         follower = Constants.create(hardwareMap);
@@ -123,8 +141,7 @@ public class BlueTeleOp extends OpMode {
         rightBackDrive.setZeroPowerBehavior(BRAKE);
 
         launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
-                new PIDFCoefficients(P,I,D,F));
+        updateLauncherPIDF(); // NEW: sends P, I, D and the battery-corrected F to the launcher (method is near the bottom)
 
         telemetry.addData("Status", "Initialized");
         telemetry.update();
@@ -138,6 +155,7 @@ public class BlueTeleOp extends OpMode {
     public void start() {
         limelight3A.start();
         follower.setPose(startPose);
+        voltageTimer.reset(); // NEW: start the voltage stopwatch at zero
     }
 
     @Override
@@ -145,6 +163,14 @@ public class BlueTeleOp extends OpMode {
         // 1. Update odometry ONCE per loop, then read the pose.
         follower.update();
         robotPose = follower.pose();
+
+        // NEW: voltage correction. Every 0.25 seconds, read the battery and update F.
+        // Not every loop, because sending new PIDF numbers to the hub is slow
+        // and would make driving laggy. The battery changes slowly, so 0.25 s is plenty.
+        if (voltageTimer.seconds() > 0.25) {
+            updateLauncherPIDF();
+            voltageTimer.reset();
+        }
 
         // 2. Reset pose with X (field corner).
         if (gamepad1.x) {
@@ -164,18 +190,19 @@ public class BlueTeleOp extends OpMode {
         }
 
         if (gamepad1.right_trigger > 0.5) {
-            gateServo.setPosition(1);
             transfer.setPower(1);
+            intake.setPower(1);
+            gateServo.setPosition(0.9);
         } else {
-            gateServo.setPosition(0.66);
+            gateServo.setPosition(0.62);
         }
 
         if (gamepad1.left_bumper) {
-            rightRampServo.setPosition(0.32);
-            leftRampServo.setPosition(0.3);
+            rightRampServo.setPosition(0.985);
+            leftRampServo.setPosition(0.015);
         } else {
-            rightRampServo.setPosition(0.55);
-            leftRampServo.setPosition(0.53);
+            rightRampServo.setPosition(0.5);
+            leftRampServo.setPosition(0.5);
         }
 
         // 3. Switch Limelight pipeline ONLY when it needs to change.
@@ -196,8 +223,36 @@ public class BlueTeleOp extends OpMode {
             LAUNCHER_TARGET_VELOCITY = DEFAULT_LAUNCHER_VELOCITY;
         }
 
+        // NEW: one click of gamepad2 A starts auto align. A second click cancels it.
+        // "a2 && !lastA2" means A was just pressed this loop, so holding A doesn't flip it on and off.
+        boolean a2 = gamepad2.a;
+        if (a2 && !lastA2) aligning = !aligning;
+        lastA2 = a2;
+
+        // NEW: the Limelight has found the goal only if BOTH are true:
+        //   1. It sees a valid target.
+        //   2. The result came from the pipeline we want (3 when y > 70.75, 2 when y <= 70.75).
+        // Check 2 matters because right after a pipeline switch, the Limelight
+        // can still send an old result from the other pipeline for a moment.
+        boolean goalFound = llResult != null
+                && llResult.isValid()
+                && llResult.getPipelineIndex() == currentPipeline;
+
         // 5. Drive.
-        mecanumDrive(gamepad2.left_stick_y, -gamepad2.left_stick_x, -gamepad2.right_stick_x);
+        if (aligning) {
+            if (goalFound) {
+                // NEW: found it. Stop all wheels and end auto align,
+                // so the robot doesn't move once it sees the goal.
+                mecanumDrive(0, 0, 0);
+                aligning = false;
+            } else {
+                // NEW: not found yet. Turn in place (no driving forward or sideways).
+                mecanumDrive(0, 0, ALIGN_TURN_SPEED);
+            }
+        } else {
+            // Normal driving, same as before.
+            mecanumDrive(gamepad2.left_stick_y, -gamepad2.left_stick_x, -gamepad2.right_stick_x);
+        }
 
         // 6. Intake + launcher.
         //intakePower = gamepad1.right_trigger - gamepad1.left_trigger;
@@ -211,11 +266,27 @@ public class BlueTeleOp extends OpMode {
         telemetry.addData("Launcher Target", LAUNCHER_TARGET_VELOCITY);
         telemetry.addData("Launcher Velocity", "%5f", launcher.getVelocity());
         telemetry.addData("Launcher RPM", "%5f", launcher.getVelocity() * 60 / 28);
+        telemetry.addData("Battery Volts", "%.2f", batteryVoltage.getVoltage()); // NEW: watch the battery sag
+        telemetry.addData("Corrected F", "%.2f", correctedF);                    // NEW: the F actually being used
+        telemetry.addData("Aligning", aligning);                                 // NEW: true while searching for the goal
+        telemetry.addData("Goal Found", goalFound);                              // NEW: true when the right pipeline sees the goal
         telemetry.addData("Robot X", robotPose.x());
         telemetry.addData("Robot Y", robotPose.y());
         telemetry.addData("Robot Heading", Math.toDegrees(robotPose.heading()));
         telemetry.addData("Pipeline", currentPipeline);
         telemetry.update();
+    }
+
+    // NEW: voltage correction.
+    // A low battery makes the motor weaker, so we make F bigger to make up for it.
+    // Formula: F x 12 / battery volts.
+    // Example: at 12 V, F stays 13.5. At 11 V, F becomes 13.5 x 12 / 11 = about 14.7.
+    private void updateLauncherPIDF() {
+        double volts = batteryVoltage.getVoltage();
+        if (volts < 8) volts = 12; // NEW: ignore a bad reading (like 0) so F doesn't jump way up
+        correctedF = F * 12 / volts;
+        launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
+                new PIDFCoefficients(P, I, D, correctedF));
     }
 
     private void updatePipeline() {

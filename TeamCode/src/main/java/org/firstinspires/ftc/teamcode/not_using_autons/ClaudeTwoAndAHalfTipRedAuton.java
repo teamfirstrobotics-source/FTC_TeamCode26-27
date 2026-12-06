@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.not_using_autons;
+/*package org.firstinspires.ftc.teamcode.not_using_autons;
 
 import com.pedropathing.api.Paths;
 
@@ -408,3 +408,5 @@ public class ClaudeTwoAndAHalfTipRedAuton extends LinearOpMode {
         return Paths.curve(point10Start, point10Control1, point10).linear(point10Start, point10);
     }
 }
+
+ */

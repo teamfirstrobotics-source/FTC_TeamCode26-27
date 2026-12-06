@@ -58,10 +58,10 @@ public class TeleOpBlue extends OpMode {
     private boolean lastA = false;
     private boolean running = false;
 
-    private double P = 52.5;
+    private double P = 35.0;
     private double I = 0.0;
-    private double D = 0.0;
-    private double F = 18;
+    private double D = 0.5;
+    private double F = 13.0;
 
     // ---------------- Pedro / odometry ----------------
     private final PoseFactory poseFactory = PoseFactory.degrees();
@@ -174,7 +174,7 @@ public class TeleOpBlue extends OpMode {
 
         if (gamepad1.left_bumper) {
             rightRampServo.setPosition(0.985);
-            leftRampServo.setPosition(0.985);
+            leftRampServo.setPosition(0.015);
         } else {
             rightRampServo.setPosition(0.5);
             leftRampServo.setPosition(0.5);

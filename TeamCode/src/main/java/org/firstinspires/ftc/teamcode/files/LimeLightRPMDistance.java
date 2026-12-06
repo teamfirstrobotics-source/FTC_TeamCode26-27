@@ -10,7 +10,9 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+@TeleOp(name = "LimeLight Plot Point", group = "StarterBot")
 public class LimeLightRPMDistance extends OpMode {
 
 
@@ -23,6 +25,12 @@ public class LimeLightRPMDistance extends OpMode {
     private CRServo leftIntakeServo = null;
     private CRServo rightIntakeServo = null;
     private CRServo windmillServo = null;
+
+
+    private double P = 35.0;
+    private double I = 0.0;
+    private double D = 0.5;
+    private double F = 13.0;
 
 
     double leftFrontPower;
