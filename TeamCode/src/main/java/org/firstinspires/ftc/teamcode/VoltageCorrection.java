@@ -43,7 +43,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;       // NEW: a stopwatch, used 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 @TeleOp(name = "Claude TeleOp Blue Alliance", group = "StarterBot")
-public class TeleOpBlueClaude extends OpMode {
+public class VoltageCorrection extends OpMode {
 
     // ---------------- Hardware ----------------
     private DcMotor leftFrontDrive = null;

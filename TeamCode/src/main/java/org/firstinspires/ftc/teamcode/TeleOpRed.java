@@ -20,7 +20,7 @@
  *   SOFTWARE.
  */
 
-package org.firstinspires.ftc.teamcode;
+/*package org.firstinspires.ftc.teamcode;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 
@@ -58,14 +58,14 @@ public class TeleOpRed extends OpMode {
     private boolean lastA = false;
     private boolean running = false;
 
-    private double P = 52.5;
-    private double I = 0.0;
+    private double P = 35.0;
+    private double I = 0.5;
     private double D = 0.0;
-    private double F = 18;
+    private double F = 13.0;
 
     // ---------------- Pedro / odometry ----------------
     private final PoseFactory poseFactory = PoseFactory.degrees();
-    public Pose startPose = poseFactory.of(13.0554, 117.0758, 180);
+    public Pose startPose = poseFactory.of(20.1259, 117.8068, 0);
     private Follower follower;
     private Pose robotPose;
 
@@ -267,3 +267,5 @@ public class TeleOpRed extends OpMode {
         }
     }
 }
+
+ */

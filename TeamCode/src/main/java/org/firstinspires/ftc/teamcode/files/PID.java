@@ -33,14 +33,14 @@ public class PID extends LinearOpMode {
     // ===================== FEED / GATE SETTINGS =====================
     private static final double INTAKE_POWER   = 1.0;
     private static final double TRANSFER_POWER = 1.0;
-    private static final double GATE_OPEN      = 0.9;  // gate position while RT is held
+    private static final double GATE_OPEN      = 0.4;  // gate position while RT is held
     private static final double GATE_CLOSED    = 0.62;   // gate position when RT is released
 
     // ===================== STARTING VALUES (copy yours from RobotConstants) =====================
-    private double flywheelP = 10.0;
+    private double flywheelP = 36.0;
     private double flywheelI = 0.0;
     private double flywheelD = 0.0;
-    private double flywheelF = 14.0;
+    private double flywheelF = 12.5;
     private double flywheelVelocity = 1220;   // ticks per second
     private double hoodPosition = 0.5;
     private static final double READY_TOLERANCE = 40;   // ticks per second
