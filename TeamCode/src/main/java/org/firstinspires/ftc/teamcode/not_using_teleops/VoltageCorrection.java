@@ -20,7 +20,7 @@
  *   SOFTWARE.
  */
 
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.not_using_teleops;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 
@@ -30,8 +30,6 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -42,7 +40,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;       // NEW: a stopwatch, used 
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@TeleOp(name = "Claude TeleOp Blue Alliance", group = "StarterBot")
+//@TeleOp(name = "Claude TeleOp Blue Alliance", group = "StarterBot")
 public class VoltageCorrection extends OpMode {
 
     // ---------------- Hardware ----------------

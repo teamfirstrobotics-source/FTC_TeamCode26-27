@@ -59,7 +59,7 @@
  *      telemetry, and the TeleOp is renamed to "Claude TeleOp Blue".
  */
 
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.not_using_teleops;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 
@@ -83,7 +83,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import java.util.List;
 
-@TeleOp(name = "Claude TeleOp Blue", group = "StarterBot")
+//@TeleOp(name = "Claude TeleOp Blue", group = "StarterBot")
 public class ClaudeTeleOpBlue extends OpMode {
 
     // ---------------- Hardware ----------------

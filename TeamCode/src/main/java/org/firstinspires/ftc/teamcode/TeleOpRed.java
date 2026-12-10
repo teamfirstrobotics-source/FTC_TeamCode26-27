@@ -20,7 +20,7 @@
  *   SOFTWARE.
  */
 
-/*package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 
@@ -37,8 +37,13 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+
+import java.util.List;
 
 @TeleOp(name = "TeleOp Red Alliance", group = "StarterBot")
 public class TeleOpRed extends OpMode {
@@ -56,16 +61,19 @@ public class TeleOpRed extends OpMode {
     private Servo rightRampServo = null;
     private Limelight3A limelight3A;
     private boolean lastA = false;
+    private boolean lastY = false;
+    private boolean intakeOn = false;
+    private boolean reverseOn = false;
     private boolean running = false;
 
-    private double P = 35.0;
-    private double I = 0.5;
-    private double D = 0.0;
-    private double F = 13.0;
+    private double P = 66.0;
+    private double I = 0.0;
+    private double D = 0.5;
+    private double F = 12.5;
 
     // ---------------- Pedro / odometry ----------------
     private final PoseFactory poseFactory = PoseFactory.degrees();
-    public Pose startPose = poseFactory.of(20.1259, 117.8068, 0);
+    public Pose startPose = poseFactory.of(13.6865, 122.6145, 0);
     private Follower follower;
     private Pose robotPose;
 
@@ -76,11 +84,22 @@ public class TeleOpRed extends OpMode {
     private int currentPipeline = -1;            // -1 = nothing set yet, forces first switch
 
     // ---------------- Launcher ----------------
+    private static final double NOMINAL_VOLTAGE = 12.8;
+    private static final double MIN_VOLTAGE = 10.0;
+    private static final double VOLTAGE_ALPHA = 0.2;
+    private static final long VOLTAGE_READ_MS = 200;
+    private static final double F_UPDATE_THRESHOLD = 0.2;
+    private List<VoltageSensor> voltageSensors;
+    private final ElapsedTime voltageTimer = new ElapsedTime();
+    private double filteredVoltage = NOMINAL_VOLTAGE;
+    private double appliedF = Double.NaN;
     private static final int DEFAULT_LAUNCHER_VELOCITY = 1220;
     public int LAUNCHER_TARGET_VELOCITY = DEFAULT_LAUNCHER_VELOCITY;
-    private double CAMERA_HEIGHT_CM = 35.5;
-    private double CAMERA_ANGLE = 48;
-    private double GOAL_Height = 126.12161339;
+    private double CAMERA_HEIGHT_CM = 39.37;
+    private double CAMERA_ANGLE = 41;
+    private double GOAL_Height = 129.54;
+    private double RPM_SLOPE = 5.58115;
+    private double RPM_INTERCEPT = 561.82984;
     private double distance = 0;   // last known distance to goal (0 = never seen it)
 
     // ---------------- Drive / intake (kept as fields for telemetry) ----------------
@@ -88,7 +107,6 @@ public class TeleOpRed extends OpMode {
     double rightFrontPower;
     double leftBackPower;
     double rightBackPower;
-    //double intakePower;
 
     @Override
     public void init() {
@@ -118,14 +136,19 @@ public class TeleOpRed extends OpMode {
         rightFrontDrive.setDirection(DcMotorSimple.Direction.REVERSE);
         rightBackDrive.setDirection(DcMotorSimple.Direction.REVERSE);
 
-        leftFrontDrive.setZeroPowerBehavior(BRAKE); // Sets the motors to AutoStop and not roll to a stop
+        leftFrontDrive.setZeroPowerBehavior(BRAKE);
         rightFrontDrive.setZeroPowerBehavior(BRAKE);
         leftBackDrive.setZeroPowerBehavior(BRAKE);
         rightBackDrive.setZeroPowerBehavior(BRAKE);
 
-        launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER); // Makes it so that the launcher has an encoder and reads ticks per second
+        launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
-                new PIDFCoefficients(P,I,D,F)); // sets the PIDF Values
+                new PIDFCoefficients(P,I,D,F));
+
+        voltageSensors = hardwareMap.getAll(VoltageSensor.class);
+        filteredVoltage = readBatteryVoltage();
+        applyLauncherPIDF(true);
+        voltageTimer.reset();
 
         telemetry.addData("Status", "Initialized");
         telemetry.update();
@@ -143,32 +166,45 @@ public class TeleOpRed extends OpMode {
 
     @Override
     public void loop() {
-        // 1. Update odometry ONCE per loop, then read the pose.
         follower.update();
         robotPose = follower.pose();
 
+        updateVoltage();   // add this
+
         // 2. Reset pose with X (field corner).
         if (gamepad1.x) {
-            follower.setPose(poseFactory.of(2.45659722, 133.147569444,0));
+            follower.setPose(poseFactory.of(2.456597222,133.147569444,0));
         }
 
         boolean a = gamepad1.a;
-        if(a && !lastA) running = !running;
+        if (a && !lastA) { intakeOn = !intakeOn; if (intakeOn) reverseOn = false; }
         lastA = a;
 
-        if (running) {
-            intake.setPower(1);
-            transfer.setPower(1);
-        } else {
-            intake.setPower(0);
-            transfer.setPower(0);
-        }
+        boolean y = gamepad1.y;
+        if (y && !lastY) { reverseOn = !reverseOn; if (reverseOn) intakeOn = false; }
+        lastY = y;
+
+        double intakePower = 0, transferPower = 0;
+        if (intakeOn)       { intakePower = 1;  transferPower = 0.5; }
+        else if (reverseOn) { intakePower = -1; transferPower = -1; }
 
         if (gamepad1.right_trigger > 0.5) {
-            gateServo.setPosition(1);
-            transfer.setPower(1);
+            intakePower = 1;
+            transferPower = 1;
+            gateServo.setPosition(0.62);
         } else {
-            gateServo.setPosition(0.72);
+            gateServo.setPosition(0.4);
+        }
+
+        intake.setPower(intakePower);
+        transfer.setPower(compensate(transferPower));
+
+        if (gamepad1.left_bumper) {
+            rightRampServo.setPosition(0.985);
+            leftRampServo.setPosition(0.015);
+        } else {
+            rightRampServo.setPosition(0.5);
+            leftRampServo.setPosition(0.5);
         }
 
         // 3. Switch Limelight pipeline ONLY when it needs to change.
@@ -204,15 +240,21 @@ public class TeleOpRed extends OpMode {
         telemetry.addData("Launcher Target", LAUNCHER_TARGET_VELOCITY);
         telemetry.addData("Launcher Velocity", "%5f", launcher.getVelocity());
         telemetry.addData("Launcher RPM", "%5f", launcher.getVelocity() * 60 / 28);
+        telemetry.addData("Launcher F (applied)", "%.2f", appliedF);
+        if (filteredVoltage < MIN_VOLTAGE) {
+            telemetry.addData("WARNING", "Battery low (%.2f V). Swap battery.", filteredVoltage);
+        }
         telemetry.addData("Robot X", robotPose.x());
         telemetry.addData("Robot Y", robotPose.y());
         telemetry.addData("Robot Heading", Math.toDegrees(robotPose.heading()));
         telemetry.addData("Pipeline", currentPipeline);
+        telemetry.addData("Battery", "%.2f V", filteredVoltage);
+        telemetry.addData("RPM Intercept", "%.2f", RPM_INTERCEPT);
         telemetry.update();
     }
 
     private void updatePipeline() {
-        int wanted = (robotPose.y() < PIPELINE_SWITCH_Y) ? FAR_PIPELINE : NEAR_PIPELINE;
+        int wanted = (robotPose.y() > PIPELINE_SWITCH_Y) ? FAR_PIPELINE : NEAR_PIPELINE;
         if (wanted != currentPipeline) {
             limelight3A.pipelineSwitch(wanted);
             currentPipeline = wanted;
@@ -221,7 +263,7 @@ public class TeleOpRed extends OpMode {
 
     public double distancetoshooterRPM(double distance) {
         //return (8.0108 * distance) + 807.32493;
-        return (8.0108 * distance) + 740;
+        return (RPM_SLOPE * distance) + RPM_INTERCEPT;
     }
 
     private double getDistance(double ty) {
@@ -258,6 +300,48 @@ public class TeleOpRed extends OpMode {
         rightBackDrive.setPower(rightBackPower);
     }
 
+    private double readBatteryVoltage() {
+        double min = Double.POSITIVE_INFINITY;
+        for (VoltageSensor sensor : voltageSensors) {
+            double v = sensor.getVoltage();
+            if (v > 0) min = Math.min(min, v);
+        }
+        return (min == Double.POSITIVE_INFINITY) ? NOMINAL_VOLTAGE : min;
+    }
+
+    /** Reads the battery every VOLTAGE_READ_MS, smooths it, and updates launcher F if needed. */
+    private void updateVoltage() {
+        if (voltageTimer.milliseconds() < VOLTAGE_READ_MS) return;
+        voltageTimer.reset();
+
+        double raw = readBatteryVoltage();
+        filteredVoltage += VOLTAGE_ALPHA * (raw - filteredVoltage);
+        applyLauncherPIDF(false);
+    }
+
+    /** 12V / battery voltage, with the battery floored at MIN_VOLTAGE. */
+    private double voltageScale() {
+        return NOMINAL_VOLTAGE / Math.max(filteredVoltage, MIN_VOLTAGE);
+    }
+
+    /** Scales an open-loop motor power for battery voltage. */
+    private double compensate(double power) {
+        return Range.clip(power * voltageScale(), -1.0, 1.0);
+    }
+
+    /**
+     * Sends PIDF to the launcher with F scaled for battery voltage.
+     * Only resends when F changes enough, because each send is a hub call.
+     */
+    private void applyLauncherPIDF(boolean force) {
+        double scaledF = F * voltageScale();
+        if (force || Double.isNaN(appliedF) || Math.abs(scaledF - appliedF) > F_UPDATE_THRESHOLD) {
+            launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
+                    new PIDFCoefficients(P, I, D, scaledF));
+            appliedF = scaledF;
+        }
+    }
+
     void launch() {
         // The ONLY place the launcher velocity gets set each loop.
         if (gamepad1.right_bumper) {
@@ -265,7 +349,21 @@ public class TeleOpRed extends OpMode {
         } else {
             launcher.setVelocity(LAUNCHER_TARGET_VELOCITY);
         }
+
+        if (gamepad1.dpadRightWasPressed()) {
+            RPM_INTERCEPT += 10;
+        }
+
+        if (gamepad1.dpadUpWasPressed()) {
+            RPM_INTERCEPT += 30;
+        }
+
+        if (gamepad1.dpadLeftWasPressed()) {
+            RPM_INTERCEPT -= 10;
+        }
+
+        if (gamepad1.dpadDownWasPressed()) {
+            RPM_INTERCEPT -= 30;
+        }
     }
 }
-
- */

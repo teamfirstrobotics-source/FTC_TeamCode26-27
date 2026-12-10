@@ -88,7 +88,7 @@ public class TeleOpBlue extends OpMode {
     private static final double MIN_VOLTAGE = 10.0;
     private static final double VOLTAGE_ALPHA = 0.2;
     private static final long VOLTAGE_READ_MS = 200;
-    private static final double F_UPDATE_THRESHOLD = 0.1;
+    private static final double F_UPDATE_THRESHOLD = 0.2;
     private List<VoltageSensor> voltageSensors;
     private final ElapsedTime voltageTimer = new ElapsedTime();
     private double filteredVoltage = NOMINAL_VOLTAGE;
