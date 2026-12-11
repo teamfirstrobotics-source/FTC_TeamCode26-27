@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.pedropathing.ivy.Command;
@@ -46,10 +47,10 @@ public class RedTwoTipAuton extends LinearOpMode {
     private final double REGRESSION_SLOPE = 5.58115;
     private final double REGRESSION_OFFSET = 561.82984;
 
-    private final double CAMERA_HEIGHT_CM = 35.5;
+    private final double CAMERA_HEIGHT_CM = 39.37;
     private final double CAMERA_ANGLE_DEG = 41;
-    private final double GOAL_HEIGHT_CM = 126.12161339;
-    private double P = 66.0;
+    private final double GOAL_HEIGHT_CM = 129.54;
+    private double P = 80.0;
     private double I = 0.0;
     private double D = 0.5;
     private double F = 12.5;
@@ -60,31 +61,32 @@ public class RedTwoTipAuton extends LinearOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(59.5523, 8.9868, -90);
-    private final Pose point1 = poseFactory.of(20.9336, 48.3058, 180);
+    private final Pose point1 = poseFactory.of(23.1517, 48.3058, 180);
     private final Pose point1Control1 = poseFactory.of(39.5489, 43.8864, 0);
-    private final Pose point2Start = poseFactory.of(20.9336, 48.3058, 180);
-    private final Pose point2 = poseFactory.of(13.7491, 48.2228, 180);
-    private final Pose point3Start = poseFactory.of(13.7491, 48.2228, 180);
-    private final Pose point3 = poseFactory.of(14.1423, 48.2412, 180);
-    private final Pose point4Start = poseFactory.of(14.1423, 48.2412, 180);
-    private final Pose point4 = poseFactory.of(13.9991, 48.1541, 180);
-    private final Pose point5Start = poseFactory.of(13.9991, 48.1541, 180);
-    private final Pose point5 = poseFactory.of(20.6527, 48.303, 180);
-    private final Pose point6Start = poseFactory.of(20.6527, 48.303, 180);
-    private final Pose point6 = poseFactory.of(57.4804, 129.7473, 90);
+    private final Pose point2Start = poseFactory.of(23.1517, 48.3058, 180);
+    private final Pose point2 = poseFactory.of(15.4346, 48.0716, 180);
+    private final Pose point3Start = poseFactory.of(15.4346, 48.0716, 180);
+    private final Pose point3 = poseFactory.of(15.1067, 48.2242, 180);
+    private final Pose point4Start = poseFactory.of(15.1067, 48.2242, 180);
+    private final Pose point4 = poseFactory.of(14.5945, 48.2366, 180);
+    private final Pose point5Start = poseFactory.of(14.5945, 48.2366, 180);
+    private final Pose point5 = poseFactory.of(23.2173, 48.1604, 180);
+    private final Pose point6Start = poseFactory.of(23.2173, 48.1604, 180);
+    private final Pose point6 = poseFactory.of(57.1843, 125.9483, 90);
     private final Pose point6Control1 = poseFactory.of(25.3219, 117.7129, 0);
-    private final Pose point7Start = poseFactory.of(57.4804, 129.7473, 90);
-    private final Pose point7 = poseFactory.of(49.3487, 123.4938, 90);
-    private final Pose point8Start = poseFactory.of(49.3487, 123.4938, 90);
-    private final Pose point8 = poseFactory.of(49.5327, 129.3551, 90);
-    private final Pose point9Start = poseFactory.of(49.5327, 129.3551, 90);
-    private final Pose point9 = poseFactory.of(48.8461, 123.4305, 90);
-    private final Pose point10Start = poseFactory.of(48.8461, 123.4305, 90);
-    private final Pose point10 = poseFactory.of(49.152, 129.3618, 90);
-    private final Pose point11Start = poseFactory.of(49.152, 129.3618, 90);
-    private final Pose point11 = poseFactory.of(49.1591, 123.502, 112);
-    private final Pose point12Start = poseFactory.of(49.1591, 123.502, 112);
-    private final Pose point12 = poseFactory.of(13.6865, 122.6145, 0);
+    private final Pose point7Start = poseFactory.of(57.1843, 125.9483, 90);
+    private final Pose point7 = poseFactory.of(48.7677, 124.1498, 90);
+    private final Pose point8Start = poseFactory.of(48.7677, 124.1498, 90);
+    private final Pose point8 = poseFactory.of(48.9253, 128.6116, 90);
+    private final Pose point9Start = poseFactory.of(48.9253, 128.6116, 90);
+    private final Pose point9 = poseFactory.of(49.1087, 123.7181, 90);
+    private final Pose point10Start = poseFactory.of(49.1087, 123.7181, 90);
+    private final Pose point10 = poseFactory.of(49.1963, 129.0686, 90);
+    private final Pose point11Start = poseFactory.of(49.1963, 129.0686, 90);
+    private final Pose point11 = poseFactory.of(49.2453, 123.6368, 112);
+    private final Pose point12Start = poseFactory.of(49.2453, 123.6368, 112);
+    private final Pose point12 = poseFactory.of(20.199, 124.1933, 0);
+
 
     // Autonomous routine
     public Command autoRoutine() {
@@ -114,7 +116,7 @@ public class RedTwoTipAuton extends LinearOpMode {
                 stopAll()
                 */
 
-                shootBalls(),
+                firstShots(),
                 stopShooter(),
                 lowerRamp(),
                 intakeOn(),
@@ -129,7 +131,7 @@ public class RedTwoTipAuton extends LinearOpMode {
                 follow(follower, path6()),
                 instant(() -> follower.stop()),
                 intakeOff(),
-                shootBalls(),
+                shootBalls(1150),
                 stopShooter(),
                 lowerRamp(),
                 intakeOn(),
@@ -141,9 +143,7 @@ public class RedTwoTipAuton extends LinearOpMode {
                 waitMs(500),
                 follow(follower, path11()),
                 instant(() -> follower.stop()),
-                waitMs(200),
-                raiseRamp(),
-                shootBalls(),
+                shootBalls(1150),
                 stopShooter(),
                 follow(follower, path12()),
                 instant(() -> follower.stop())
@@ -151,63 +151,98 @@ public class RedTwoTipAuton extends LinearOpMode {
         );
     }
 
-    private Command shootBalls() {
+    /*private Command shootBalls() {
         return instant(() -> {
             updateLauncherPIDF();
             launcher.setVelocity(getTargetVelocity());
-            sleep(1500);
+            sleep(1000);
+            intake.setPower(0.5);
             transfer.setPower(1);
-            gateServo.setPosition(0.62);// can I make it so that when it is intaking, the transfer isn't on and when it's shooting the transfer is on and the intake isn't
+            gateServo.setPosition(0.2);// can I make it so that when it is intaking, the transfer isn't on and when it's shooting the transfer is on and the intake isn't
+            sleep(1300);
+        });
+    }
+    */
+
+    public Command shootBalls(double velocity) {
+        return instant(() -> {
+            updateLauncherPIDF();
+            launcher.setVelocity(velocity);
+
+            // Wait until the flywheel is within 30 ticks/s of the target (give up after 1.5 s)
+            ElapsedTime timer = new ElapsedTime();
+            while (opModeIsActive() && timer.milliseconds() < 1500
+                    && Math.abs(launcher.getVelocity() - velocity) > 30) {
+                telemetry.addData("shooter target", velocity);
+                telemetry.addData("shooter actual", launcher.getVelocity());
+                telemetry.update();
+            }
+
+            intake.setPower(0.5);
+            transfer.setPower(1);
+            gateServo.setPosition(0.2);
             sleep(1300);
         });
     }
 
-    private Command stopShooter() {
+    public Command firstShots() {
+        return instant(() -> {
+            updateLauncherPIDF();
+            launcher.setVelocity(getTargetVelocity());
+            sleep(2200);
+            intake.setPower(0.5);
+            transfer.setPower(1);
+            gateServo.setPosition(0.2);// can I make it so that when it is intaking, the transfer isn't on and when it's shooting the transfer is on and the intake isn't
+            sleep(1300);
+        });
+    }
+
+    public Command stopShooter() {
         return instant(() -> {
             launcher.setVelocity(1100);
-            gateServo.setPosition(0.4);
+            gateServo.setPosition(0.35);
             transfer.setPower(0);
             intake.setPower(0);
         });
     }
 
-    private Command intakeOn() {
+    public Command intakeOn() {
         return instant(() -> {
             intake.setPower(1);
             transfer.setPower(0.174);
         });
     }
 
-    private Command intakeOff() {
+    public Command intakeOff() {
         return instant(() -> {
             intake.setPower(0);
             transfer.setPower(0);
         });
     }
 
-    private Command lowerRamp() {
+    public Command lowerRamp() {
         return instant(() -> {
-            rightRampServo.setPosition(0.985);
-            leftRampServo.setPosition(0.015);
+            rightRampServo.setPosition(1);
+            leftRampServo.setPosition(0);
         });
     }
 
-    private Command raiseRamp() {
+    public Command raiseRamp() {
         return instant(() -> {
             sleep(1000);
-            rightRampServo.setPosition(0.5);
-            leftRampServo.setPosition(0.5);
+            rightRampServo.setPosition(0.55);
+            leftRampServo.setPosition(0.45);
         });
     }
 
-    private Command stopAll() {
+    public Command stopAll() {
         return instant(() -> {
-            gateServo.setPosition(0.62);
+            gateServo.setPosition(0.2);
             transfer.setPower(0);
             intake.setPower(0);
             launcher.setVelocity(0);
-            leftRampServo.setPosition(0.985);
-            rightRampServo.setPosition(0.015);
+            leftRampServo.setPosition(1);
+            rightRampServo.setPosition(0);
         });
     }
 
@@ -229,7 +264,7 @@ public class RedTwoTipAuton extends LinearOpMode {
 
     private double getTargetVelocity() {
         double distance = getDistanceCm();
-        if (distance < 0) {
+        if (distance <= 0) {
             return SHOOTER_TARGET_VELOCITY;
         }
         return REGRESSION_SLOPE * distance + REGRESSION_OFFSET;
@@ -238,9 +273,9 @@ public class RedTwoTipAuton extends LinearOpMode {
     private void updatePipeline() {
         int wantedPipeline;
         if (follower.pose().y() > 70.75) {
-            wantedPipeline = 4;
-        } else {
             wantedPipeline = 5;
+        } else {
+            wantedPipeline = 4;
         }
 
         if (wantedPipeline != currentPipeline) {

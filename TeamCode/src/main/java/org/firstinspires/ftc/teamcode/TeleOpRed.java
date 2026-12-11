@@ -66,7 +66,7 @@ public class TeleOpRed extends OpMode {
     private boolean reverseOn = false;
     private boolean running = false;
 
-    private double P = 66.0;
+    private double P = 80.0;
     private double I = 0.0;
     private double D = 0.5;
     private double F = 12.5;
@@ -185,26 +185,26 @@ public class TeleOpRed extends OpMode {
         lastY = y;
 
         double intakePower = 0, transferPower = 0;
-        if (intakeOn)       { intakePower = 1;  transferPower = 0.5; }
+        if (intakeOn)       { intakePower = 1;  transferPower = 0.174; }
         else if (reverseOn) { intakePower = -1; transferPower = -1; }
 
         if (gamepad1.right_trigger > 0.5) {
             intakePower = 1;
             transferPower = 1;
-            gateServo.setPosition(0.62);
+            gateServo.setPosition(0.2);
         } else {
-            gateServo.setPosition(0.4);
+            gateServo.setPosition(0.35);
         }
 
         intake.setPower(intakePower);
         transfer.setPower(compensate(transferPower));
 
         if (gamepad1.left_bumper) {
-            rightRampServo.setPosition(0.985);
-            leftRampServo.setPosition(0.015);
+            rightRampServo.setPosition(1);
+            leftRampServo.setPosition(0);
         } else {
-            rightRampServo.setPosition(0.5);
-            leftRampServo.setPosition(0.5);
+            rightRampServo.setPosition(0.55);
+            leftRampServo.setPosition(0.45);
         }
 
         // 3. Switch Limelight pipeline ONLY when it needs to change.
@@ -254,7 +254,7 @@ public class TeleOpRed extends OpMode {
     }
 
     private void updatePipeline() {
-        int wanted = (robotPose.y() > PIPELINE_SWITCH_Y) ? FAR_PIPELINE : NEAR_PIPELINE;
+        int wanted = (robotPose.y() > PIPELINE_SWITCH_Y) ? NEAR_PIPELINE : FAR_PIPELINE;
         if (wanted != currentPipeline) {
             limelight3A.pipelineSwitch(wanted);
             currentPipeline = wanted;

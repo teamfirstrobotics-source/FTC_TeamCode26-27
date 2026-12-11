@@ -23,6 +23,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
@@ -59,32 +60,32 @@ public class BlueTwoTipAuton extends LinearOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(59.5523, 8.9868, -90);
-    private final Pose point1 = poseFactory.of(20.9336, 48.3058, 180);
-    private final Pose point1Control1 = poseFactory.of(39.5489, 43.8864, 0);
-    private final Pose point2Start = poseFactory.of(20.9336, 48.3058, 180);
-    private final Pose point2 = poseFactory.of(13.7491, 48.2228, 180);
-    private final Pose point3Start = poseFactory.of(13.7491, 48.2228, 180);
-    private final Pose point3 = poseFactory.of(14.1423, 48.2412, 180);
-    private final Pose point4Start = poseFactory.of(14.1423, 48.2412, 180);
-    private final Pose point4 = poseFactory.of(13.9991, 48.1541, 180);
-    private final Pose point5Start = poseFactory.of(13.9991, 48.1541, 180);
-    private final Pose point5 = poseFactory.of(20.6527, 48.303, 180);
-    private final Pose point6Start = poseFactory.of(20.6527, 48.303, 180);
-    private final Pose point6 = poseFactory.of(57.4804, 129.7473, 90);
-    private final Pose point6Control1 = poseFactory.of(25.3219, 117.7129, 0);
-    private final Pose point7Start = poseFactory.of(57.4804, 129.7473, 90);
-    private final Pose point7 = poseFactory.of(49.3487, 123.4938, 90);
-    private final Pose point8Start = poseFactory.of(49.3487, 123.4938, 90);
-    private final Pose point8 = poseFactory.of(49.5327, 129.3551, 90);
-    private final Pose point9Start = poseFactory.of(49.5327, 129.3551, 90);
-    private final Pose point9 = poseFactory.of(48.8461, 123.4305, 90);
-    private final Pose point10Start = poseFactory.of(48.8461, 123.4305, 90);
-    private final Pose point10 = poseFactory.of(49.152, 129.3618, 90);
-    private final Pose point11Start = poseFactory.of(49.152, 129.3618, 90);
-    private final Pose point11 = poseFactory.of(49.1591, 123.502, 112);
-    private final Pose point12Start = poseFactory.of(49.1591, 123.502, 112);
-    private final Pose point12 = poseFactory.of(13.6865, 122.6145, 0);
+    private final Pose start = poseFactory.of(81.9477, 132.5132, 90);
+    private final Pose point1 = poseFactory.of(118.3483, 93.1942, 0);
+    private final Pose point1Control1 = poseFactory.of(101.9511, 97.6136, 180);
+    private final Pose point2Start = poseFactory.of(118.3483, 93.1942, 0);
+    private final Pose point2 = poseFactory.of(126.0654, 93.4284, 0);
+    private final Pose point3Start = poseFactory.of(126.0654, 93.4284, 0);
+    private final Pose point3 = poseFactory.of(126.3933, 93.2758, 0);
+    private final Pose point4Start = poseFactory.of(126.3933, 93.2758, 0);
+    private final Pose point4 = poseFactory.of(126.9055, 93.2634, 0);
+    private final Pose point5Start = poseFactory.of(126.9055, 93.2634, 0);
+    private final Pose point5 = poseFactory.of(118.2827, 93.3396, 0);
+    private final Pose point6Start = poseFactory.of(118.2827, 93.3396, 0);
+    private final Pose point6 = poseFactory.of(84.3157, 15.5517, -90);
+    private final Pose point6Control1 = poseFactory.of(116.1781, 23.7871, 180);
+    private final Pose point7Start = poseFactory.of(84.3157, 15.5517, -90);
+    private final Pose point7 = poseFactory.of(92.7323, 17.3502, -90);
+    private final Pose point8Start = poseFactory.of(92.7323, 17.3502, -90);
+    private final Pose point8 = poseFactory.of(92.5747, 12.8884, -90);
+    private final Pose point9Start = poseFactory.of(92.5747, 12.8884, -90);
+    private final Pose point9 = poseFactory.of(92.3913, 17.7819, -90);
+    private final Pose point10Start = poseFactory.of(92.3913, 17.7819, -90);
+    private final Pose point10 = poseFactory.of(92.3037, 12.4314, -90);
+    private final Pose point11Start = poseFactory.of(92.3037, 12.4314, -90);
+    private final Pose point11 = poseFactory.of(92.2547, 17.8632, -68);
+    private final Pose point12Start = poseFactory.of(92.2547, 17.8632, -68);
+    private final Pose point12 = poseFactory.of(121.3010, 17.3067, 180);
 
     // Autonomous routine
     public Command autoRoutine() {
@@ -114,7 +115,7 @@ public class BlueTwoTipAuton extends LinearOpMode {
                 stopAll()
                 */
 
-                shootBalls(),
+                firstShots(),
                 stopShooter(),
                 lowerRamp(),
                 intakeOn(),
@@ -129,7 +130,7 @@ public class BlueTwoTipAuton extends LinearOpMode {
                 follow(follower, path6()),
                 instant(() -> follower.stop()),
                 intakeOff(),
-                shootBalls(),
+                shootBalls(1150),
                 stopShooter(),
                 lowerRamp(),
                 intakeOn(),
@@ -141,9 +142,7 @@ public class BlueTwoTipAuton extends LinearOpMode {
                 waitMs(500),
                 follow(follower, path11()),
                 instant(() -> follower.stop()),
-                waitMs(200),
-                raiseRamp(),
-                shootBalls(),
+                shootBalls(1150),
                 stopShooter(),
                 follow(follower, path12()),
                 instant(() -> follower.stop())
@@ -151,13 +150,48 @@ public class BlueTwoTipAuton extends LinearOpMode {
         );
     }
 
-    private Command shootBalls() {
+    /*private Command shootBalls() {
         return instant(() -> {
             updateLauncherPIDF();
             launcher.setVelocity(getTargetVelocity());
             sleep(1500);
             transfer.setPower(1);
             gateServo.setPosition(0.62);// can I make it so that when it is intaking, the transfer isn't on and when it's shooting the transfer is on and the intake isn't
+            sleep(1300);
+        });
+    }
+
+     */
+
+    private Command shootBalls(double velocity) {
+        return instant(() -> {
+            updateLauncherPIDF();
+            launcher.setVelocity(velocity);
+
+            // Wait until the flywheel is within 30 ticks/s of the target (give up after 1.5 s)
+            ElapsedTime timer = new ElapsedTime();
+            while (opModeIsActive() && timer.milliseconds() < 1500
+                    && Math.abs(launcher.getVelocity() - velocity) > 30) {
+                telemetry.addData("shooter target", velocity);
+                telemetry.addData("shooter actual", launcher.getVelocity());
+                telemetry.update();
+            }
+
+            intake.setPower(0.5);
+            transfer.setPower(1);
+            gateServo.setPosition(0.2);
+            sleep(1300);
+        });
+    }
+
+    private Command firstShots() {
+        return instant(() -> {
+            updateLauncherPIDF();
+            launcher.setVelocity(getTargetVelocity());
+            sleep(2200);
+            intake.setPower(0.5);
+            transfer.setPower(1);
+            gateServo.setPosition(0.2);// can I make it so that when it is intaking, the transfer isn't on and when it's shooting the transfer is on and the intake isn't
             sleep(1300);
         });
     }
@@ -238,9 +272,9 @@ public class BlueTwoTipAuton extends LinearOpMode {
     private void updatePipeline() {
         int wantedPipeline;
         if (follower.pose().y() > 70.75) {
-            wantedPipeline = 4;
+            wantedPipeline = 1;
         } else {
-            wantedPipeline = 5;
+            wantedPipeline = 0;
         }
 
         if (wantedPipeline != currentPipeline) {
